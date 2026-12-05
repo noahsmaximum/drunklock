@@ -1,0 +1,536 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
+<title>Drunklock</title>
+<style>
+  :root {
+    --bg: #14110f; --panel: #2a2420; --panel2: #3a322c; --tan: #b9a98f; --tan-d: #8f7f66;
+    --orange: #d9822b; --purple: #6b55b5; --green: #6fae4a; --text: #f2ead9; --muted: #a99d88;
+    --red: #d9534f;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
+    font-family: "Segoe UI", system-ui, sans-serif; }
+  button { font: inherit; color: inherit; cursor: pointer; border: 0; }
+  h1 { font-family: Georgia, "Times New Roman", serif; letter-spacing: 2px; margin: 0; }
+
+  /* Join */
+  #join { display: grid; place-items: center; min-height: 100%; padding: 20px; }
+  .card { background: var(--panel); border: 2px solid var(--tan-d); border-radius: 10px; padding: 24px; width: min(420px, 100%); }
+  .card h1 { font-size: 40px; text-align: center; }
+  .card p { color: var(--muted); text-align: center; margin: 4px 0 18px; }
+  .card label { display: block; font-size: 13px; color: var(--muted); margin: 10px 0 4px; }
+  .card input { width: 100%; padding: 12px; font-size: 18px; border-radius: 6px; border: 1px solid var(--tan-d);
+    background: #1c1815; color: var(--text); text-transform: none; }
+  #roomInput { text-transform: uppercase; letter-spacing: 3px; }
+  .big { width: 100%; margin-top: 18px; padding: 14px; font-size: 18px; font-weight: 700; border-radius: 6px;
+    background: var(--orange); }
+  .err { color: var(--red); text-align: center; min-height: 20px; margin-top: 8px; }
+
+  /* App */
+  #app { display: none; height: 100%; grid-template-rows: auto 1fr; }
+  header { display: flex; align-items: center; gap: 14px; padding: 8px 14px; background: #0d0b0a; border-bottom: 2px solid var(--tan-d); }
+  header h1 { font-size: 24px; }
+  .roomTag { background: var(--panel2); padding: 4px 10px; border-radius: 5px; font-weight: 700; letter-spacing: 2px; cursor: pointer; }
+  .me { margin-left: auto; color: var(--muted); font-size: 14px; }
+  .conn { width: 10px; height: 10px; border-radius: 50%; background: var(--red); display: inline-block; }
+  .conn.on { background: var(--green); }
+  main { display: grid; grid-template-columns: 300px 1fr 320px; gap: 12px; padding: 12px; min-height: 0; }
+  .panel { background: var(--panel); border-radius: 8px; border: 1px solid #000; overflow: auto; min-height: 0; }
+  .panel h2 { margin: 0; padding: 8px 12px; font-size: 18px; font-family: Georgia, serif; position: sticky; top: 0; z-index: 1; }
+  .rulesH { background: var(--purple); }
+  .partyH { background: var(--orange); }
+  .logH { background: var(--green); }
+
+  /* Actions */
+  .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 10px; }
+  .act { background: var(--panel2); border-radius: 6px; padding: 9px 6px; text-align: center; font-size: 13px; line-height: 1.2;
+    border-left: 4px solid transparent; transition: transform .05s; }
+  .act:active { transform: scale(.96); }
+  .act.give { border-left-color: var(--green); }
+  .act.take { border-left-color: var(--red); }
+  .act.main { font-size: 18px; font-weight: 700; padding: 18px 6px; }
+  .act .amt { display: block; font-size: 11px; color: var(--muted); margin-top: 2px; }
+  .act kbd { font-size: 10px; background: #0006; padding: 0 4px; border-radius: 3px; color: var(--muted); }
+  .subhead { grid-column: 1 / -1; font-size: 11px; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); margin-top: 6px; }
+
+  /* Wheel */
+  #center { display: grid; grid-template-rows: auto 1fr auto; min-height: 0; gap: 10px; }
+  #owedBanner { display: none; background: var(--red); padding: 14px; border-radius: 8px; text-align: center; font-size: 22px; font-weight: 800;
+    animation: pulse 1s infinite alternate; }
+  #owedBanner button { margin-left: 12px; background: #fff; color: #000; padding: 8px 16px; border-radius: 6px; font-size: 16px; }
+  @keyframes pulse { from { filter: brightness(1); } to { filter: brightness(1.25); } }
+  #wheelWrap { position: relative; display: grid; place-items: center; min-height: 0; }
+  #wheel { width: min(100%, 60vh); aspect-ratio: 1; }
+  #spinInfo { text-align: center; font-size: 20px; min-height: 56px; }
+  #spinInfo .who { font-size: 30px; font-weight: 800; color: var(--orange); }
+
+  /* Party */
+  .player { display: grid; grid-template-columns: 12px 1fr auto; gap: 8px; align-items: center; padding: 10px 12px; border-bottom: 1px solid #0005; }
+  .dot { width: 12px; height: 12px; border-radius: 50%; }
+  .pname { font-weight: 700; }
+  .pname .off { font-weight: 400; color: var(--muted); font-size: 12px; }
+  .pstats { font-size: 12px; color: var(--muted); }
+  .owed { font-weight: 800; color: #ff8a80; }
+  .pbtns button { background: var(--panel2); padding: 5px 8px; border-radius: 5px; font-size: 12px; margin-left: 4px; }
+  .pbtns .dbl { background: #7a2a28; }
+  .partyFoot { padding: 10px 12px; display: flex; gap: 6px; flex-wrap: wrap; }
+  .partyFoot button { background: var(--panel2); padding: 6px 10px; border-radius: 5px; font-size: 12px; }
+
+  #log { font-size: 13px; padding: 8px 12px; }
+  #log div { padding: 4px 0; border-bottom: 1px dashed #0005; }
+  #log .hit { color: var(--orange); font-weight: 700; }
+  #log .double { color: #ff8a80; font-weight: 700; }
+  #log .drank { color: var(--green); }
+  #log .take { color: #ffb4a8; }
+  #log time { color: var(--muted); font-size: 11px; margin-right: 6px; }
+  .rightCol { display: grid; grid-template-rows: auto 1fr; gap: 12px; min-height: 0; }
+
+  /* Mobile: stack, wheel first */
+  @media (max-width: 900px) {
+    main { grid-template-columns: 1fr; }
+    #center { order: -1; }
+    #wheel { width: min(100%, 45vh); }
+    .rightCol { grid-template-rows: auto auto; }
+    .panel { overflow: visible; }
+  }
+</style>
+</head>
+<body>
+
+<section id="join">
+  <div class="card">
+    <h1>DRUNKLOCK</h1>
+    <p>A Deadlock drinking game. Drink responsibly.</p>
+    <label>Your name</label>
+    <input id="nameInput" maxlength="20" autocomplete="off" />
+    <label>Party code (same code = same game)</label>
+    <input id="roomInput" maxlength="8" autocomplete="off" />
+    <button class="big" id="joinBtn">Join party</button>
+    <div class="err" id="joinErr"></div>
+  </div>
+</section>
+
+<section id="app">
+  <header>
+    <h1>DRUNKLOCK</h1>
+    <span class="roomTag" id="roomTag" title="Click to copy invite link"></span>
+    <span class="me"><span class="conn" id="conn"></span> <span id="netStatus">connecting…</span> · <span id="meName"></span></span>
+  </header>
+  <main>
+    <div class="panel">
+      <h2 class="rulesH">Actions</h2>
+      <div class="actions" id="actions"></div>
+    </div>
+
+    <div id="center">
+      <div id="owedBanner"><span id="owedText"></span><button id="drankBtn">I drank it ✔</button></div>
+      <div id="wheelWrap"><canvas id="wheel" width="800" height="800"></canvas></div>
+      <div id="spinInfo"></div>
+    </div>
+
+    <div class="rightCol">
+      <div class="panel">
+        <h2 class="partyH">Party</h2>
+        <div id="party"></div>
+        <div class="partyFoot">
+          <button id="undoKill">−1 my kills</button>
+          <button id="undoDeath">−1 my deaths</button>
+          <button id="soundBtn">🔊 Sound on</button>
+          <button id="resetBtn">New match (reset)</button>
+        </div>
+      </div>
+      <div class="panel">
+        <h2 class="logH">Feed</h2>
+        <div id="log"></div>
+      </div>
+    </div>
+  </main>
+</section>
+
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="game.js"></script>
+<script>
+// Button layout: [action key, hotkey]
+const LAYOUT = [
+  ['Kills & deaths'],
+  ['kill', 'K'], ['death', 'D'],
+  ['kill_parried', 'Shift+K'], ['death_parried', 'Shift+D'],
+  ['kill_rail', 'Ctrl+K'], ['death_rail', 'Ctrl+D'],
+  ['Objectives'],
+  ['bridge_buff', 'B'], ['urn', 'U'],
+  ['walker_destroy', 'W'], ['walker_lose', 'Shift+W'],
+  ['rift', 'R'], ['sinners', 'S'],
+  ['midboss_take', 'M'], ['midboss_steal', 'Shift+M'],
+  ['Soul bags'],
+  ['bag_take_big', 'G'], ['bag_lose_small', 'L'],
+  ['bag_lose_big', 'Shift+L'],
+];
+
+const $ = (id) => document.getElementById(id);
+const qs = new URLSearchParams(location.search);
+let me = JSON.parse(localStorage.getItem('drunklock') || '{}');
+let state = null, clockSkew = 0;
+let soundOn = localStorage.getItem('drunklock-sound') !== 'off';
+
+// ---- networking (peer-to-peer via PeerJS) ----
+// The first browser to open a party code claims the peer id for that code and
+// becomes the host: its browser runs the game (game.js) and sends state to everyone.
+// If the host leaves, the others race to claim the id and the winner carries on
+// from its last copy of the state.
+const PEER_PREFIX = 'drunklock-v1-';
+let peer = null, hostConn = null, game = null, isHost = false, retryTimer = null, backoff = 0;
+const clients = new Map(); // DataConnection -> playerId
+const lastSeen = new Map(); // DataConnection -> time of last message (host side)
+let lastHeard = 0;          // time of last message from the host (client side)
+
+// Heartbeat: WebRTC often doesn't report a vanished peer for a long time, so both
+// sides ping every 2.5s and treat ~8s of silence as a dropped connection.
+const HEARTBEAT_MS = 2500, DEAD_MS = 8000;
+setInterval(() => {
+  const now = Date.now();
+  if (isHost) {
+    for (const conn of clients.keys()) {
+      if (now - (lastSeen.get(conn) || now) > DEAD_MS) { dropClient(conn); try { conn.close(); } catch {} }
+      else if (conn.open) conn.send({ t: 'ping' });
+    }
+  } else if (hostConn && hostConn.open) {
+    if (now - lastHeard > DEAD_MS) retryLater('host left, taking over');
+    else hostConn.send({ t: 'ping' });
+  }
+}, HEARTBEAT_MS);
+
+function dropClient(conn) {
+  if (!clients.has(conn)) return;
+  const pid = clients.get(conn);
+  clients.delete(conn);
+  lastSeen.delete(conn);
+  if (game && pid && ![...clients.values()].includes(pid) && pid !== me.playerId) game.setOnline(pid, false);
+}
+
+function setNet(text, ok) {
+  $('netStatus').textContent = text;
+  $('conn').classList.toggle('on', !!ok);
+}
+const savedState = () => JSON.parse(localStorage.getItem('drunklock-state-' + me.room) || 'null');
+
+function connect() {
+  clearTimeout(retryTimer);
+  if (peer) { try { peer.destroy(); } catch {} }
+  isHost = false; game = null; hostConn = null; clients.clear();
+  setNet('connecting…', false);
+  const p = new Peer(PEER_PREFIX + me.room, { debug: 0 });
+  peer = p;
+  p.on('open', () => { if (peer === p) becomeHost(); });
+  p.on('error', (err) => {
+    if (peer !== p) return;
+    if (err.type === 'unavailable-id') joinAsClient(); // someone is already hosting
+    else retryLater(err.type);
+  });
+}
+
+function retryLater(why) {
+  if (peer) { try { peer.destroy(); } catch {} peer = null; }
+  backoff = Math.min(backoff + 1, 5);
+  setNet(`reconnecting (${why})…`, false);
+  clearTimeout(retryTimer);
+  retryTimer = setTimeout(connect, 600 * backoff + Math.random() * 900);
+}
+
+function becomeHost() {
+  isHost = true; backoff = 0;
+  game = createGame(me.room, hostBroadcast, state || savedState());
+  me.playerId = game.join(me);
+  saveMe();
+  setNet('hosting', true);
+  peer.on('connection', (conn) => {
+    lastSeen.set(conn, Date.now());
+    conn.on('data', (msg) => {
+      lastSeen.set(conn, Date.now());
+      try {
+        if (msg.t === 'ping') return;
+        if (msg.t === 'join') {
+          const pid = game.join({ name: msg.name, playerId: msg.playerId });
+          clients.set(conn, pid);
+          conn.send({ t: 'joined', playerId: pid });
+          hostBroadcast();
+        } else if (msg.t === 'action' && clients.has(conn)) {
+          game.action({ ...msg.body, playerId: clients.get(conn) }); // never trust a client's id
+        }
+      } catch (e) { conn.send({ t: 'error', msg: e.message }); }
+    });
+    conn.on('close', () => dropClient(conn));
+  });
+  peer.on('disconnected', () => peer && peer.reconnect()); // lost the broker, keep peers
+}
+
+function hostBroadcast() {
+  if (!game) return;
+  const snap = game.snapshot();
+  for (const conn of clients.keys()) if (conn.open) conn.send({ t: 'state', state: snap });
+  applyState(snap);
+}
+
+function joinAsClient() {
+  if (peer) { try { peer.destroy(); } catch {} }
+  const p = new Peer({ debug: 0 });
+  peer = p;
+  p.on('open', () => {
+    if (peer !== p) return;
+    const conn = p.connect(PEER_PREFIX + me.room, { reliable: true });
+    hostConn = conn;
+    const timeout = setTimeout(() => { if (peer === p && !conn.open) retryLater('host unreachable'); }, 12000);
+    conn.on('open', () => { clearTimeout(timeout); backoff = 0; lastHeard = Date.now(); setNet('connected', true); conn.send({ t: 'join', name: me.name, playerId: me.playerId }); });
+    conn.on('data', (msg) => {
+      lastHeard = Date.now();
+      if (msg.t === 'ping') return;
+      if (msg.t === 'joined') { me.playerId = msg.playerId; saveMe(); }
+      else if (msg.t === 'state') applyState(msg.state);
+      else if (msg.t === 'error') alert(msg.msg);
+    });
+    conn.on('close', () => { if (peer === p) retryLater('host left, taking over'); });
+  });
+  p.on('error', (err) => { if (peer === p) retryLater(err.type); });
+}
+
+window.addEventListener('beforeunload', () => { try { peer && peer.destroy(); } catch {} });
+
+function saveMe() { localStorage.setItem('drunklock', JSON.stringify(me)); }
+
+$('nameInput').value = me.name || '';
+$('roomInput').value = (qs.get('room') || me.room || randomCode()).toUpperCase();
+
+function randomCode() {
+  const c = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  return Array.from({ length: 5 }, () => c[Math.floor(Math.random() * c.length)]).join('');
+}
+
+$('joinBtn').onclick = join;
+$('roomInput').onkeydown = $('nameInput').onkeydown = (e) => { if (e.key === 'Enter') join(); };
+
+function join() {
+  const name = $('nameInput').value.trim().slice(0, 20);
+  const room = $('roomInput').value.trim().toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
+  if (!name || !room) return ($('joinErr').textContent = 'Need a name and a party code');
+  if (typeof Peer === 'undefined') return ($('joinErr').textContent = 'Could not load PeerJS. Check your connection.');
+  me = { name, room, playerId: me.room === room ? me.playerId : undefined };
+  saveMe();
+  history.replaceState(null, '', '?room=' + room);
+  start();
+}
+
+function start() {
+  $('join').style.display = 'none';
+  $('app').style.display = 'grid';
+  $('roomTag').textContent = me.room;
+  $('meName').textContent = me.name;
+  buildActions();
+  connect();
+  requestAnimationFrame(draw);
+}
+
+function applyState(next) {
+  const prev = state;
+  state = next;
+  clockSkew = state.now - Date.now();
+  localStorage.setItem('drunklock-state-' + me.room, JSON.stringify(state));
+  if (prev && state.spin && (!prev.spin || prev.spin.id !== state.spin.id)) lastTickSlice = -1;
+  if (state.spin && state.spin.done && !(prev && prev.spin && prev.spin.id === state.spin.id && prev.spin.done)) {
+    if (state.spin.winnerId === me.playerId) { beep(880, 0.25); setTimeout(() => beep(660, 0.35), 220); navigator.vibrate?.(400); }
+    else beep(520, 0.15);
+  }
+  render();
+}
+
+function act(body) {
+  if (isHost && game) {
+    try { game.action({ ...body, playerId: me.playerId }); } catch (e) { alert(e.message); }
+  } else if (hostConn && hostConn.open) {
+    hostConn.send({ t: 'action', body });
+  } else {
+    alert('Not connected to the party yet, hang on a sec.');
+  }
+}
+
+function buildActions() {
+  const box = $('actions');
+  box.innerHTML = '';
+  {
+    for (const [key, hot] of LAYOUT) {
+      if (!hot) { const h = document.createElement('div'); h.className = 'subhead'; h.textContent = key; box.append(h); continue; }
+      const a = ACTIONS[key];
+      const b = document.createElement('button');
+      b.className = `act ${a.who}` + (key === 'kill' || key === 'death' ? ' main' : '');
+      const amt = (a.who === 'give' ? 'Give ' : 'Take ') + (a.sips === 'chug' ? 'CHUG' : a.sips) + (a.perCount ? ' / ' + a.perCount : '');
+      b.innerHTML = `${a.label}<span class="amt">${amt} <kbd>${hot}</kbd></span>`;
+      b.onclick = () => fire(key);
+      box.append(b);
+    }
+  }
+}
+
+function fire(key) {
+  const a = ACTIONS[key];
+  let count;
+  if (a.perCount) {
+    const v = prompt(`How many ${a.perCount}s?`, '1');
+    if (v === null) return;
+    count = Number(v) || 1;
+  }
+  act({ type: 'rule', action: key, count });
+}
+
+// Hotkeys (work while this window/tab is focused)
+const HOTKEYS = {};
+for (const [key, hot] of LAYOUT) if (hot) HOTKEYS[hot.toLowerCase()] = key;
+document.addEventListener('keydown', (e) => {
+  if (!state || e.target.tagName === 'INPUT') return;
+  if (e.key === ' ' || e.key === 'Enter') { const p = mine(); if (p && (p.owedSips || p.owedChugs)) { e.preventDefault(); act({ type: 'drank' }); } return; }
+  const combo = (e.ctrlKey ? 'ctrl+' : '') + (e.shiftKey ? 'shift+' : '') + e.key.toLowerCase();
+  const key = HOTKEYS[combo];
+  if (key) { e.preventDefault(); fire(key); }
+});
+
+const mine = () => state && state.players.find((p) => p.id === me.playerId);
+const owedText = (p) => [p.owedSips ? `${p.owedSips} sip${p.owedSips > 1 ? 's' : ''}` : '', p.owedChugs ? `${p.owedChugs} CHUG${p.owedChugs > 1 ? 'S' : ''}` : ''].filter(Boolean).join(' + ');
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+function render() {
+  const my = mine();
+  const owes = my && (my.owedSips || my.owedChugs);
+  $('owedBanner').style.display = owes ? 'block' : 'none';
+  if (owes) $('owedText').textContent = `IMMOBILIZED — drink ${owedText(my)}!`;
+  document.title = owes ? `🍺 DRINK ${owedText(my)} — Drunklock` : 'Drunklock';
+
+  const sorted = [...state.players].sort((a, b) => b.kills - a.kills);
+  $('party').innerHTML = sorted.map((p) => {
+    const owe = owedText(p);
+    return `<div class="player">
+      <span class="dot" style="background:${p.color}"></span>
+      <div>
+        <div class="pname">${esc(p.name)}${p.id === me.playerId ? ' (you)' : ''} ${p.online ? '' : '<span class="off">offline</span>'}</div>
+        <div class="pstats">${p.kills} K / ${p.deaths} D · drank ${p.drankSips} sips, ${p.drankChugs} chugs · gave ${p.gaveSips}</div>
+        ${owe ? `<div class="owed">owes ${owe}</div>` : ''}
+      </div>
+      <div class="pbtns">
+        ${owe && p.id !== me.playerId ? `<button class="dbl" data-dbl="${p.id}" title="They didn't drink on the spot">Double up!</button>` : ''}
+        ${!p.online && p.id !== me.playerId ? `<button data-kick="${p.id}" title="Remove from wheel">✕</button>` : ''}
+      </div>
+    </div>`;
+  }).join('');
+
+  $('log').innerHTML = [...state.log].reverse().map((l) =>
+    `<div class="${l.kind}"><time>${new Date(l.t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</time>${esc(l.text)}</div>`).join('');
+}
+
+$('party').onclick = (e) => {
+  const d = e.target.dataset;
+  if (d.dbl) act({ type: 'doubleup', targetId: d.dbl });
+  if (d.kick) act({ type: 'kick', targetId: d.kick });
+};
+$('drankBtn').onclick = () => act({ type: 'drank' });
+$('undoKill').onclick = () => act({ type: 'undo_stat', stat: 'kills' });
+$('undoDeath').onclick = () => act({ type: 'undo_stat', stat: 'deaths' });
+$('resetBtn').onclick = () => confirm('Reset everyone\'s stats for a new match?') && act({ type: 'reset' });
+$('roomTag').onclick = () => {
+  const link = `${location.origin}/?room=${me.room}`;
+  navigator.clipboard?.writeText(link);
+  $('roomTag').textContent = 'link copied!';
+  setTimeout(() => ($('roomTag').textContent = me.room), 1200);
+};
+const syncSoundBtn = () => ($('soundBtn').textContent = soundOn ? '🔊 Sound on' : '🔇 Sound off');
+syncSoundBtn();
+$('soundBtn').onclick = () => { soundOn = !soundOn; localStorage.setItem('drunklock-sound', soundOn ? 'on' : 'off'); syncSoundBtn(); };
+
+// ---- sound ----
+let actx;
+function beep(freq, dur, vol = 0.15) {
+  if (!soundOn) return;
+  try {
+    actx = actx || new AudioContext();
+    const o = actx.createOscillator(), g = actx.createGain();
+    o.frequency.value = freq; o.type = 'triangle';
+    g.gain.setValueAtTime(vol, actx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, actx.currentTime + dur);
+    o.connect(g).connect(actx.destination); o.start(); o.stop(actx.currentTime + dur);
+  } catch {}
+}
+
+// ---- wheel ----
+const cv = $('wheel'), ctx = cv.getContext('2d');
+const TAU = Math.PI * 2;
+let idleAngle = 0, lastTickSlice = -1;
+const ease = (t) => 1 - Math.pow(1 - t, 4);
+
+function draw() {
+  requestAnimationFrame(draw);
+  if (!state) return;
+  const spin = state.spin;
+  const now = Date.now() + clockSkew;
+  let slices, angle, info = '';
+
+  if (spin && now < spin.endsAt + 6000) {
+    slices = spin.slices;
+    const n = slices.length, a = TAU / n;
+    const wi = slices.findIndex((s) => s.id === spin.winnerId);
+    const target = spin.extraTurns * TAU - (wi + 0.5) * a;
+    const t = Math.min(1, Math.max(0, (now - spin.startedAt) / (spin.endsAt - spin.startedAt)));
+    angle = target * ease(t);
+    // tick when a slice boundary passes the pointer
+    const under = Math.floor((((-angle % TAU) + TAU) % TAU) / a);
+    if (t < 1 && under !== lastTickSlice) { if (lastTickSlice !== -1) beep(1200, 0.03, 0.05); lastTickSlice = under; }
+    if (t < 1) info = `<b>${esc(spin.byName)}</b> — ${esc(spin.label)}<br>Spinning for ${esc(spin.amount)}…`;
+    else info = `<span class="who">${esc(spin.winnerName)}</span><br>drinks ${esc(spin.amount)} (from ${esc(spin.byName)})`;
+  } else {
+    slices = state.players.map((p) => ({ id: p.id, name: p.name, color: p.color }));
+    idleAngle += 0.002;
+    angle = idleAngle;
+    info = slices.length < 2 ? 'Share the party code — the wheel needs at least 2 players' : '<span style="color:var(--muted)">Get a kill to spin the wheel</span>';
+  }
+  if ($('spinInfo').dataset.html !== info) { $('spinInfo').innerHTML = info; $('spinInfo').dataset.html = info; }
+  drawWheel(slices, angle);
+}
+
+function drawWheel(slices, angle) {
+  const W = cv.width, c = W / 2, r = c - 30;
+  ctx.clearRect(0, 0, W, W);
+  const n = Math.max(1, slices.length), a = TAU / n;
+  ctx.save();
+  ctx.translate(c, c);
+  ctx.rotate(angle);
+  for (let i = 0; i < n; i++) {
+    const s = slices[i] || { name: '?', color: '#555' };
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.arc(0, 0, r, -Math.PI / 2 + i * a, -Math.PI / 2 + (i + 1) * a);
+    ctx.closePath();
+    ctx.fillStyle = s.color; ctx.fill();
+    ctx.strokeStyle = '#14110f'; ctx.lineWidth = 6; ctx.stroke();
+    // label
+    ctx.save();
+    ctx.rotate(-Math.PI / 2 + (i + 0.5) * a);
+    ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#14110f';
+    ctx.font = `bold ${n > 8 ? 30 : 40}px Segoe UI, sans-serif`;
+    ctx.fillText(s.name.slice(0, 14), r - 24, 0);
+    ctx.restore();
+  }
+  ctx.restore();
+  // rim + hub (spoked-wheel vibe)
+  ctx.beginPath(); ctx.arc(c, c, r + 8, 0, TAU); ctx.strokeStyle = '#f2ead9'; ctx.lineWidth = 14; ctx.stroke();
+  ctx.beginPath(); ctx.arc(c, c, 60, 0, TAU); ctx.fillStyle = '#f2ead9'; ctx.fill();
+  ctx.beginPath(); ctx.arc(c, c, 26, 0, TAU); ctx.fillStyle = '#14110f'; ctx.fill();
+  // pointer
+  ctx.beginPath(); ctx.moveTo(c - 26, 4); ctx.lineTo(c + 26, 4); ctx.lineTo(c, 64); ctx.closePath();
+  ctx.fillStyle = '#d9822b'; ctx.fill(); ctx.strokeStyle = '#14110f'; ctx.lineWidth = 4; ctx.stroke();
+}
+
+if (me.playerId && me.room && (!qs.get('room') || qs.get('room').toUpperCase() === me.room)) {
+  // auto-rejoin after refresh
+  if (typeof Peer !== 'undefined') start();
+}
+</script>
+</body>
+</html>
