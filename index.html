@@ -90,9 +90,12 @@
 
   /* Mobile: stack, wheel first */
   @media (max-width: 900px) {
+    html, body { height: auto; }
+    #app { height: auto; }
     main { grid-template-columns: 1fr; }
-    #center { order: -1; }
-    #wheel { width: min(100%, 45vh); }
+    #center { order: -1; grid-template-rows: auto auto auto; }
+    #wheelWrap { min-height: auto; }
+    #wheel { width: min(100%, 45vh); height: auto; }
     .rightCol { grid-template-rows: auto auto; }
     .panel { overflow: visible; }
   }
